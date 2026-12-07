@@ -1,0 +1,12 @@
+// Application configuration for ETS 2026 TOEIC Part 5 (Test 1 - Test 5)
+window.APP_CONFIG = {
+  APP_TITLE: "ETS 2026 TOEIC Part 5 (Test 1 – Test 5)",
+  TOTAL_QUESTIONS_PER_TEST: 30,
+  QUESTION_START: 101,
+  QUESTION_END: 130,
+  ADMIN_PASSCODE: "2809",
+  SHEET_NAME: "ETS2026_Part 5_Tests 1-5",
+  CONFIG_KEY: "ets2026_part5_unlocked_tests",
+  DEFAULT_UNLOCKED: ["test1"],
+  APPS_SCRIPT_URL: "https://script.google.com/macros/s/AKfycbzTyp0NFa1SbLwz_fSdT4-XnjBzO9A5npU2dApcTuYHIIpxskJ97TYLcTgFTyr2-yiC/exec"
+};
