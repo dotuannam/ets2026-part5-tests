@@ -26,7 +26,7 @@ function getOrCreateSheet(sheetName, hasTestCol) {
   }
   if (sheet.getLastRow() === 0) {
     if (hasTestCol) {
-      sheet.appendRow(["ID", "Timestamp", "Test", "Name", "Score", "Total", "Percentage"]);
+      sheet.appendRow(["ID", "Timestamp", "Name", "Score", "Total", "Percentage", "Test"]);
     } else {
       sheet.appendRow(["ID", "Timestamp", "Name", "Score", "Total", "Percentage"]);
     }
@@ -96,34 +96,22 @@ function doGet(e) {
   const results = [];
 
   for (let i = 1; i < rows.length; i++) {
-    if (hasTest) {
-      const [id, timestamp, testTitle, name, score, total, percentage] = rows[i];
-      if (!name) continue;
-      results.push({
-        id: String(id),
-        timestamp: String(timestamp),
-        testTitle: String(testTitle || ""),
-        name: String(name),
-        score: Number(score),
-        total: Number(total),
-        percentage: Number(percentage),
-        sheet: sheet.getName(),
-        source: "Cloud"
-      });
-    } else {
-      const [id, timestamp, name, score, total, percentage] = rows[i];
-      if (!name) continue;
-      results.push({
-        id: String(id),
-        timestamp: String(timestamp),
-        name: String(name),
-        score: Number(score),
-        total: Number(total),
-        percentage: Number(percentage),
-        sheet: sheet.getName(),
-        source: "Cloud"
-      });
+    const [id, timestamp, name, score, total, percentage, testCol] = rows[i];
+    if (!name) continue;
+    const item = {
+      id: String(id),
+      timestamp: String(timestamp),
+      name: String(name),
+      score: Number(score),
+      total: Number(total),
+      percentage: Number(percentage),
+      sheet: sheet.getName(),
+      source: "Cloud"
+    };
+    if (hasTest && testCol) {
+      item.testTitle = String(testCol);
     }
+    results.push(item);
   }
 
   return ContentService
@@ -162,11 +150,11 @@ function doPost(e) {
       sheet.appendRow([
         data.id || Utilities.getUuid(),
         data.timestamp || new Date().toISOString(),
-        data.testTitle || "Test 1",
         data.name || "Unknown",
         Number(data.score || 0),
         Number(data.total || 30),
-        Number(data.percentage || 0)
+        Number(data.percentage || 0),
+        data.testTitle || "Test 1"
       ]);
     } else {
       sheet.appendRow([
@@ -884,13 +872,22 @@ function doPost(e) {
       }
     }
 
+    const localById = {};
+    local.forEach((item) => {
+      if (item.id) localById[item.id] = item;
+    });
+
     const seen = new Set();
     const merged = [];
     [...cloud, ...local].forEach((item) => {
       const key = item.id || `${item.testTitle || ""}-${item.name}-${item.timestamp}`;
       if (!seen.has(key)) {
         seen.add(key);
-        merged.push(item);
+        const loc = item.id ? localById[item.id] : null;
+        merged.push({
+          ...item,
+          testTitle: item.testTitle || (loc && loc.testTitle) || "Test 1"
+        });
       }
     });
 
