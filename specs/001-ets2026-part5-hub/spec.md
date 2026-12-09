@@ -14,6 +14,6 @@ Create an independent GitHub Pages web application combining **Test 1** and **Te
 4. **Google Sheets Sync (`ETS2026_Part 5_Tests 1-5`)**:
    - Appends submissions (`ID`, `Timestamp`, `Name`, `Score`, `Total`, `Percentage`, `Test`) to `ETS2026_Part 5_Tests 1-5` in spreadsheet `1XXzjtG_wcGkewVJnswNJz_WLQqipMdx0dIQKAyr1S1c`.
    - Syncs `unlockedTests` configuration (`["test1", ...]`) to/from Google Sheets so unlocking a test in Admin immediately unlocks it for all student devices.
-5. **Admin Tab (`2809`)**:
+5. **Admin Tab (bảo mật xác thực qua máy chủ)**:
    - **Quản lý Mở khóa Đề thi (Test 1 – Test 5)**: Toggle switches / unlock buttons for Test 1 through Test 5 (Test 1 always open or toggleable, sequential/individual unlock saved directly to Google Sheets + local fallback).
    - **Bảng điểm học viên**: Filter by Test (`Tất cả`, `Test 1`..`Test 5`) and search by student name, view summary metrics, and export CSV.
