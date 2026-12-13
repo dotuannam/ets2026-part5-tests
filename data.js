@@ -1,4 +1,4 @@
-// ETS 2026 TOEIC Part 5 Dataset: Test 1 through Test 5 (150 questions total)
+// ETS 2026 TOEIC Reading Part 5 — Tests 1 to 7 (Test 6 = ETS Test 9, Test 7 = ETS Test 10)
 window.TEST_META = {
   "sectionTitle": "READING TEST",
   "readingIntro": [
@@ -13,7 +13,7 @@ window.ALL_TESTS = [
   {
     "id": "test1",
     "title": "Test 1",
-    "subtitle": "ETS 2026 • Part 5 Incomplete Sentences (101–130)",
+    "adminTitle": "Test 1",
     "questions": [
       {
         "id": 101,
@@ -350,7 +350,7 @@ window.ALL_TESTS = [
   {
     "id": "test2",
     "title": "Test 2",
-    "subtitle": "ETS 2026 • Part 5 Incomplete Sentences (101–130)",
+    "adminTitle": "Test 2",
     "questions": [
       {
         "id": 101,
@@ -687,7 +687,7 @@ window.ALL_TESTS = [
   {
     "id": "test3",
     "title": "Test 3",
-    "subtitle": "ETS 2026 • Part 5 Incomplete Sentences (101–130)",
+    "adminTitle": "Test 3",
     "questions": [
       {
         "id": 101,
@@ -1024,7 +1024,7 @@ window.ALL_TESTS = [
   {
     "id": "test4",
     "title": "Test 4",
-    "subtitle": "ETS 2026 • Part 5 Incomplete Sentences (101–130)",
+    "adminTitle": "Test 4",
     "questions": [
       {
         "id": 101,
@@ -1361,7 +1361,7 @@ window.ALL_TESTS = [
   {
     "id": "test5",
     "title": "Test 5",
-    "subtitle": "ETS 2026 • Part 5 Incomplete Sentences (101–130)",
+    "adminTitle": "Test 5",
     "questions": [
       {
         "id": 101,
@@ -1692,6 +1692,680 @@ window.ALL_TESTS = [
           "impartial"
         ],
         "a": "D"
+      }
+    ]
+  },
+  {
+    "id": "test6",
+    "title": "Test 6",
+    "adminTitle": "Test 6 (Test 9 ETS)",
+    "questions": [
+      {
+        "id": 101,
+        "q": "Our ------- indicate that your company car is due for regular service next month.",
+        "options": [
+          "records",
+          "recording",
+          "recorded",
+          "recordable"
+        ],
+        "a": "A"
+      },
+      {
+        "id": 102,
+        "q": "The ------- entrance to our office building will be closed on Tuesday because of construction.",
+        "options": [
+          "next",
+          "main",
+          "sure",
+          "early"
+        ],
+        "a": "B"
+      },
+      {
+        "id": 103,
+        "q": "Any document marked \"Confidential\" must be handled and stored -------.",
+        "options": [
+          "careful",
+          "carefully",
+          "carefulness",
+          "more careful"
+        ],
+        "a": "B"
+      },
+      {
+        "id": 104,
+        "q": "The new technology ------- trains to switch quickly between electric and diesel modes.",
+        "options": [
+          "rides",
+          "forms",
+          "allows",
+          "conducts"
+        ],
+        "a": "C"
+      },
+      {
+        "id": 105,
+        "q": "The Chocobonne Corporation says it plans to open 28 new ------- in the next three years.",
+        "options": [
+          "stores",
+          "storing",
+          "store",
+          "storage"
+        ],
+        "a": "A"
+      },
+      {
+        "id": 106,
+        "q": "The Lofstrom Shopping Center is ------- new tenants to rent vacant retail space.",
+        "options": [
+          "seeking",
+          "growing",
+          "facing",
+          "relating"
+        ],
+        "a": "A"
+      },
+      {
+        "id": 107,
+        "q": "The painter Marion Settimi developed ------- distinctive style during the years she lived in Indonesia.",
+        "options": [
+          "herself",
+          "hers",
+          "her",
+          "she"
+        ],
+        "a": "C"
+      },
+      {
+        "id": 108,
+        "q": "The company picnic at Floral Park will begin at noon on Saturday and end ------- 4:00 P.M.",
+        "options": [
+          "around",
+          "until",
+          "outside",
+          "within"
+        ],
+        "a": "A"
+      },
+      {
+        "id": 109,
+        "q": "Last Monday, the department ------- Mr. Okada's recent promotion to manager.",
+        "options": [
+          "will be celebrating",
+          "celebrated",
+          "is celebrating",
+          "celebrates"
+        ],
+        "a": "B"
+      },
+      {
+        "id": 110,
+        "q": "Ms. Xuan's ------- for reducing the company's energy consumption is worth considering.",
+        "options": [
+          "revision",
+          "attention",
+          "meaning",
+          "proposal"
+        ],
+        "a": "D"
+      },
+      {
+        "id": 111,
+        "q": "Dr. Grayston ------- accepted the position of school superintendent.",
+        "options": [
+          "enthusiast",
+          "enthusiastic",
+          "enthusiastically",
+          "enthusiasm"
+        ],
+        "a": "C"
+      },
+      {
+        "id": 112,
+        "q": "Austina Gallery is located at the northern end of Arch Street, ------- the Verdigris Bistro.",
+        "options": [
+          "opposite",
+          "except",
+          "across",
+          "plus"
+        ],
+        "a": "A"
+      },
+      {
+        "id": 113,
+        "q": "Mr. Garcia promised ------- a mentor to Ms. Winston after he retired.",
+        "options": [
+          "became",
+          "becoming",
+          "to become",
+          "had become"
+        ],
+        "a": "C"
+      },
+      {
+        "id": 114,
+        "q": "Once considered a specialty product, shoes made from recycled materials are now ------- available.",
+        "options": [
+          "upward",
+          "widely",
+          "enough",
+          "closely"
+        ],
+        "a": "B"
+      },
+      {
+        "id": 115,
+        "q": "Yuping University has formed ------- with local businesses to create internship opportunities for its students.",
+        "options": [
+          "partner",
+          "partners",
+          "partnering",
+          "partnerships"
+        ],
+        "a": "D"
+      },
+      {
+        "id": 116,
+        "q": "Our market research shows that buyers with limited ------- of a product often look for information from expert sources.",
+        "options": [
+          "knowledge",
+          "approval",
+          "perception",
+          "consideration"
+        ],
+        "a": "A"
+      },
+      {
+        "id": 117,
+        "q": "------- is preventing the graphic artists from accessing the image files in the main database.",
+        "options": [
+          "Many",
+          "Other",
+          "Something",
+          "Whoever"
+        ],
+        "a": "C"
+      },
+      {
+        "id": 118,
+        "q": "------- a delay, Thaintech completed the renovation of its warehouse before the target date of April 7.",
+        "options": [
+          "Although",
+          "Despite",
+          "According to",
+          "However"
+        ],
+        "a": "B"
+      },
+      {
+        "id": 119,
+        "q": "While its credit card system is offline, the Lexler Department Store is ------- closed for business.",
+        "options": [
+          "effect",
+          "effecting",
+          "effective",
+          "effectively"
+        ],
+        "a": "D"
+      },
+      {
+        "id": 120,
+        "q": "Nearly half of the toy manufacturers surveyed reported increased sales ------- the last two years.",
+        "options": [
+          "onto",
+          "under",
+          "against",
+          "over"
+        ],
+        "a": "D"
+      },
+      {
+        "id": 121,
+        "q": "Nonprofit groups ------- up to three applications for funding consideration during any given calendar year.",
+        "options": [
+          "be submitted",
+          "submitting",
+          "submits",
+          "may submit"
+        ],
+        "a": "D"
+      },
+      {
+        "id": 122,
+        "q": "Critics reacted ------- to the new musical, praising the exciting design and impressive choreography.",
+        "options": [
+          "intentionally",
+          "favorably",
+          "uncertainly",
+          "continuously"
+        ],
+        "a": "B"
+      },
+      {
+        "id": 123,
+        "q": "Clausen's Notes is well-known ------- writers and publishers for its in-depth reviews of books.",
+        "options": [
+          "owed to",
+          "because",
+          "among",
+          "in between"
+        ],
+        "a": "C"
+      },
+      {
+        "id": 124,
+        "q": "The ongoing shortage of hardwood has caused the price of certain furniture items to -------.",
+        "options": [
+          "drain",
+          "loop",
+          "soar",
+          "fling"
+        ],
+        "a": "C"
+      },
+      {
+        "id": 125,
+        "q": "Attach the ------- tray to any flat steel surface for easy storage of and access to household or automotive tools.",
+        "options": [
+          "magnetic",
+          "magnetize",
+          "magnets",
+          "magnetically"
+        ],
+        "a": "A"
+      },
+      {
+        "id": 126,
+        "q": "The customer ------- to buy an extended warranty on the dishwasher, so it is not eligible for a free repair.",
+        "options": [
+          "rejected",
+          "neglected",
+          "omitted",
+          "dismissed"
+        ],
+        "a": "B"
+      },
+      {
+        "id": 127,
+        "q": "Although much of the material was technical in nature, the audience appeared to remain ------- throughout Ms. Sharma's presentation.",
+        "options": [
+          "engage",
+          "engaged",
+          "engagingly",
+          "engagement"
+        ],
+        "a": "B"
+      },
+      {
+        "id": 128,
+        "q": "------- fresh fruit and vegetables, vendors at the Wattville Farm Market also sell various handmade goods.",
+        "options": [
+          "Compared with",
+          "In addition to",
+          "Rather than",
+          "As a result of"
+        ],
+        "a": "B"
+      },
+      {
+        "id": 129,
+        "q": "------- route they choose, it should take the management team approximately four hours to drive to the hotel in Antibes.",
+        "options": [
+          "What",
+          "Some",
+          "Somewhere",
+          "Whichever"
+        ],
+        "a": "D"
+      },
+      {
+        "id": 130,
+        "q": "All Baraantec Ltd. hand tools undergo ------- inspections to ensure they are free of defects.",
+        "options": [
+          "rigorous",
+          "negotiated",
+          "returnable",
+          "portable"
+        ],
+        "a": "A"
+      }
+    ]
+  },
+  {
+    "id": "test7",
+    "title": "Test 7",
+    "adminTitle": "Test 7 (Test 10 ETS)",
+    "questions": [
+      {
+        "id": 101,
+        "q": "Sophia Hollinger was commended for ------- work on the Kala account.",
+        "options": [
+          "her",
+          "she",
+          "hers",
+          "herself"
+        ],
+        "a": "A"
+      },
+      {
+        "id": 102,
+        "q": "Last summer, jazz musician Jay Deswani ------- on the main concert stage at Waterfront Park.",
+        "options": [
+          "located",
+          "requested",
+          "supplied",
+          "performed"
+        ],
+        "a": "D"
+      },
+      {
+        "id": 103,
+        "q": "The purchasing department ordered six ------- cases of ink toner.",
+        "options": [
+          "add",
+          "additional",
+          "additionally",
+          "adding"
+        ],
+        "a": "B"
+      },
+      {
+        "id": 104,
+        "q": "Please complete the questionnaire to help our team ------- understand the financial services you are interested in.",
+        "options": [
+          "better",
+          "more",
+          "very",
+          "surely"
+        ],
+        "a": "A"
+      },
+      {
+        "id": 105,
+        "q": "------- of the garments will begin two weeks after the contract is signed.",
+        "options": [
+          "Product",
+          "Produce",
+          "Produced",
+          "Production"
+        ],
+        "a": "D"
+      },
+      {
+        "id": 106,
+        "q": "The minutes of last week's board meeting had only three ------- err O r S.",
+        "options": [
+          "junior",
+          "minor",
+          "soft",
+          "light"
+        ],
+        "a": "B"
+      },
+      {
+        "id": 107,
+        "q": "Patrons are asked to silence their phones ------- the show begins.",
+        "options": [
+          "when",
+          "which",
+          "what",
+          "why"
+        ],
+        "a": "A"
+      },
+      {
+        "id": 108,
+        "q": "The majority of the company's employees commute to work ------- train.",
+        "options": [
+          "on",
+          "by",
+          "in",
+          "from"
+        ],
+        "a": "B"
+      },
+      {
+        "id": 109,
+        "q": "Line 73 is the oldest ------- operating bus line in Raymo City's history.",
+        "options": [
+          "continues",
+          "continued",
+          "continuous",
+          "continuously"
+        ],
+        "a": "D"
+      },
+      {
+        "id": 110,
+        "q": "This message is a ------- to pick up your package at your local post office as soon as possible.",
+        "options": [
+          "promotion",
+          "reminder",
+          "process",
+          "report"
+        ],
+        "a": "B"
+      },
+      {
+        "id": 111,
+        "q": "Pet Orbit customers ------- want receipts delivered by e-mail can opt for this service.",
+        "options": [
+          "whose",
+          "who",
+          "those",
+          "whoever"
+        ],
+        "a": "B"
+      },
+      {
+        "id": 112,
+        "q": "Mr. Takajian may be an entry-level employee, ------- he does not hesitate to take initiative.",
+        "options": [
+          "but",
+          "or",
+          "equally",
+          "accordingly"
+        ],
+        "a": "A"
+      },
+      {
+        "id": 113,
+        "q": "Carter Department Store allows customers ------- items on hold for up to 24 hours.",
+        "options": [
+          "place",
+          "to place",
+          "placing",
+          "to be placed"
+        ],
+        "a": "B"
+      },
+      {
+        "id": 114,
+        "q": "Using unique colors and styles, the decor experts at Mamie's Interiors bring a ------- look to homes.",
+        "options": [
+          "brief",
+          "dependent",
+          "motivational",
+          "fashionable"
+        ],
+        "a": "D"
+      },
+      {
+        "id": 115,
+        "q": "------- efficient project management, Sparksware's latest software program was released on time.",
+        "options": [
+          "Along with",
+          "Regarding",
+          "Because of",
+          "Subsequent"
+        ],
+        "a": "C"
+      },
+      {
+        "id": 116,
+        "q": "The summer line of outdoor furniture will be available ------- select stores as early as February.",
+        "options": [
+          "until",
+          "at",
+          "over",
+          "before"
+        ],
+        "a": "B"
+      },
+      {
+        "id": 117,
+        "q": "There has been a ------- decrease in requests for customer support this quarter.",
+        "options": [
+          "notice",
+          "noticing",
+          "noticeable",
+          "noticeably"
+        ],
+        "a": "C"
+      },
+      {
+        "id": 118,
+        "q": "Bina Dal always wanted to become a diplomat, ------- she studied international relations at university.",
+        "options": [
+          "so",
+          "once",
+          "overall",
+          "whereas"
+        ],
+        "a": "A"
+      },
+      {
+        "id": 119,
+        "q": "Thank you for responding ------- with information about the T-Max 400 printer and scanner.",
+        "options": [
+          "prompt",
+          "promptly",
+          "prompted",
+          "prompts"
+        ],
+        "a": "B"
+      },
+      {
+        "id": 120,
+        "q": "Owing to the weather, we need to ------- your appointment for tree removal service.",
+        "options": [
+          "reschedule",
+          "borrow",
+          "contain",
+          "reconstruct"
+        ],
+        "a": "A"
+      },
+      {
+        "id": 121,
+        "q": "It will require a ------- cffort between the two countries to complete the railway line.",
+        "options": [
+          "coordinate",
+          "coordinates",
+          "coordinated",
+          "coordination"
+        ],
+        "a": "C"
+      },
+      {
+        "id": 122,
+        "q": "According to the restaurant's ------- guests must wait to be seated by the front-of-house staff.",
+        "options": [
+          "offerings",
+          "funds",
+          "bill",
+          "policy"
+        ],
+        "a": "D"
+      },
+      {
+        "id": 123,
+        "q": "Tickets for Saturday's football game sold out on Thursday, much sooner than organizers -------.",
+        "options": [
+          "will anticipate",
+          "had anticipated",
+          "anticipating",
+          "to anticipate"
+        ],
+        "a": "B"
+      },
+      {
+        "id": 124,
+        "q": "Renewing your auto registration online at the ------- vehicle office will save you time.",
+        "options": [
+          "just",
+          "neither",
+          "at any rate",
+          "rather than"
+        ],
+        "a": "D"
+      },
+      {
+        "id": 125,
+        "q": "------- Latoya Model Management's sound reputation, aspiring models can expect a flourishing career.",
+        "options": [
+          "Given",
+          "Ahead of",
+          "Preferably",
+          "Provided that"
+        ],
+        "a": "A"
+      },
+      {
+        "id": 126,
+        "q": "Employees are asked to update their contact information ------- the staff directory can be finalized.",
+        "options": [
+          "so that",
+          "as though",
+          "namely",
+          "likewise"
+        ],
+        "a": "A"
+      },
+      {
+        "id": 127,
+        "q": "Glistonford Manufacturing cautions consumers not to buy inferior ------- of its adjustable desks.",
+        "options": [
+          "imitates",
+          "imitative",
+          "imitated",
+          "imitations"
+        ],
+        "a": "D"
+      },
+      {
+        "id": 128,
+        "q": "------- the fact that the use of social media is widespread, many people still rely on newspapers for fact-checked information.",
+        "options": [
+          "Opposite",
+          "Without",
+          "Unlike",
+          "Despite"
+        ],
+        "a": "D"
+      },
+      {
+        "id": 129,
+        "q": "Citing energy efficiency and cost reductions, the presenter made several ------- arguments for installing solar panels.",
+        "options": [
+          "absent",
+          "affordable",
+          "convincing",
+          "intrigued"
+        ],
+        "a": "C"
+      },
+      {
+        "id": 130,
+        "q": "After leaving his official government role, Dr. Beasly was ------- Director of the Nanboro Youth Farming Program.",
+        "options": [
+          "hired",
+          "named",
+          "admitted",
+          "established"
+        ],
+        "a": "B"
       }
     ]
   }

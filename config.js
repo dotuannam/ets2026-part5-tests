@@ -1,7 +1,7 @@
-// Application configuration for ETS 2026 TOEIC Part 5 (Test 1 - Test 5)
+// Application configuration for ETS 2026 TOEIC Part 5 (Test 1 - Test 7)
 // Security note: Admin passcode is verified server-side via Google Apps Script; never stored in frontend.
 window.APP_CONFIG = {
-  APP_TITLE: "ETS 2026 TOEIC Part 5 (Test 1 – Test 5)",
+  APP_TITLE: "ETS 2026 TOEIC Part 5 (Test 1 – Test 7)",
   TOTAL_QUESTIONS_PER_TEST: 30,
   QUESTION_START: 101,
   QUESTION_END: 130,

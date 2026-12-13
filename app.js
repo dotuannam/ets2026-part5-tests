@@ -2,6 +2,7 @@
   const STORAGE_KEY_RESULTS = "ets2026_part5_results_v1";
   const STORAGE_KEY_SYNC_URL = "ets2026_part5_apps_script_url";
   const STORAGE_KEY_UNLOCKED = "ets2026_part5_unlocked_cache_v1";
+  const STORAGE_KEY_STUDENT_SESSION = "ets2026_part5_student_session_v1";
 
   const TOTAL = window.APP_CONFIG.TOTAL_QUESTIONS_PER_TEST || 30;
   const Q_START = window.APP_CONFIG.QUESTION_START || 101;
@@ -145,9 +146,30 @@ function doPost(e) {
 
   const testsList = window.ALL_TESTS || [];
   const testsById = {};
+  const adminTitleByAnyLabel = {};
   testsList.forEach((t) => {
     testsById[t.id] = t;
+    const adm = t.adminTitle || t.title;
+    adminTitleByAnyLabel[t.id.toLowerCase()] = adm;
+    adminTitleByAnyLabel[t.title.toLowerCase()] = adm;
+    adminTitleByAnyLabel[adm.toLowerCase()] = adm;
   });
+
+  function getAdminTestLabel(testObj) {
+    if (!testObj) return "Test 1";
+    return testObj.adminTitle || testObj.title || "Test 1";
+  }
+
+  function normalizeAdminTestLabel(rawLabel, fallbackId) {
+    if (fallbackId && testsById[fallbackId]) {
+      return getAdminTestLabel(testsById[fallbackId]);
+    }
+    const key = String(rawLabel || "").trim().toLowerCase();
+    if (key && adminTitleByAnyLabel[key]) {
+      return adminTitleByAnyLabel[key];
+    }
+    return String(rawLabel || "Test 1");
+  }
 
   let studentName = "";
   let currentTestId = "test1";
@@ -175,6 +197,7 @@ function doPost(e) {
   const modalAdminBtn = document.getElementById("modalAdminBtn");
   const studentBadge = document.getElementById("studentBadge");
   const studentNameDisplay = document.getElementById("studentNameDisplay");
+  const changeStudentBtn = document.getElementById("changeStudentBtn");
 
   const tabTestBtn = document.getElementById("tabTestBtn");
   const tabAdminBtn = document.getElementById("tabAdminBtn");
@@ -203,6 +226,8 @@ function doPost(e) {
   const finalScoreEl = document.getElementById("finalScore");
   const finalTotalEl = document.getElementById("finalTotal");
   const finalPercentEl = document.getElementById("finalPercent");
+  const finalRightCountEl = document.getElementById("finalRightCount");
+  const finalWrongCountEl = document.getElementById("finalWrongCount");
   const resultStudentNameEl = document.getElementById("resultStudentName");
   const saveStatusTextEl = document.getElementById("saveStatusText");
   const retakeBtn = document.getElementById("retakeBtn");
@@ -295,6 +320,7 @@ function doPost(e) {
         // If student was viewing a test that Admin just locked, return them to Test 1
         if (!unlockedTestIds.has(currentTestId)) {
           currentTestId = "test1";
+          saveStudentSession();
           renderCurrentTest();
         }
         renderTestSelector();
@@ -351,8 +377,8 @@ function doPost(e) {
       // Verify roundtrip via GET
       const verified = await fetchCloudUnlockedConfig();
       if (verified && cloudConfigSupported) {
-        const names = testsList.filter((t) => unlockedTestIds.has(t.id)).map((t) => t.title).join(", ");
-        unlockSyncStatus.textContent = `✓ Đã đồng bộ lên Google Sheets! Các đề đang mở cho học viên: ${names}.`;
+        const names = testsList.filter((t) => unlockedTestIds.has(t.id)).map((t) => getAdminTestLabel(t)).join(", ");
+        unlockSyncStatus.textContent = `✓ Đã đồng bộ lên Google Sheets! Các đề đang mở: ${names}.`;
       } else {
         unlockSyncStatus.textContent = "Đã lưu cục bộ. Lưu ý: Hãy cập nhật mã Code.gs mới nhất trên Apps Script để đồng bộ mở khóa sang máy học viên.";
         if (configUpgradeNotice) configUpgradeNotice.classList.remove("hidden");
@@ -394,6 +420,54 @@ function doPost(e) {
     return `"${s}"`;
   }
 
+  // Persist & restore student's submitted work automatically across reloads / test switches
+  function saveStudentSession() {
+    try {
+      const submittedTests = {};
+      testsList.forEach((t) => {
+        if (submissionsByTest[t.id]) {
+          submittedTests[t.id] = submissionsByTest[t.id];
+        }
+      });
+      const payload = {
+        studentName,
+        currentTestId,
+        submittedTests,
+        updatedAt: new Date().toISOString()
+      };
+      localStorage.setItem(STORAGE_KEY_STUDENT_SESSION, JSON.stringify(payload));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }
+
+  function loadStudentSession() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(STORAGE_KEY_STUDENT_SESSION) || "null");
+      if (!raw || typeof raw !== "object") return;
+      if (typeof raw.studentName === "string" && raw.studentName.trim().length >= 2) {
+        studentName = raw.studentName.trim();
+        studentNameDisplay.textContent = studentName;
+        studentBadge.classList.remove("hidden");
+        nameModal.classList.add("hidden");
+      }
+      if (raw.submittedTests && typeof raw.submittedTests === "object") {
+        testsList.forEach((t) => {
+          const savedSub = raw.submittedTests[t.id];
+          if (savedSub && typeof savedSub === "object") {
+            submissionsByTest[t.id] = savedSub;
+            answersByTest[t.id] = { ...(savedSub.selectedAnswers || {}) };
+          }
+        });
+      }
+      if (raw.currentTestId && testsById[raw.currentTestId] && unlockedTestIds.has(raw.currentTestId)) {
+        currentTestId = raw.currentTestId;
+      }
+    } catch {
+      // Ignore malformed session data
+    }
+  }
+
   // Tab switching
   function switchTab(tab) {
     const isTest = tab === "test";
@@ -430,11 +504,35 @@ function doPost(e) {
       return;
     }
     nameError.classList.add("hidden");
+    const prevName = studentName;
     studentName = val;
+    if (prevName && prevName.toLowerCase() !== val.toLowerCase()) {
+      // Switching to a different student starts a fresh working session (Admin history in STORAGE_KEY_RESULTS is preserved)
+      testsList.forEach((t) => {
+        answersByTest[t.id] = {};
+        submissionsByTest[t.id] = null;
+      });
+      currentTestId = "test1";
+    }
     studentNameDisplay.textContent = studentName;
     studentBadge.classList.remove("hidden");
     nameModal.classList.add("hidden");
+    saveStudentSession();
+    renderTestSelector();
+    renderCurrentTest();
   });
+
+  if (changeStudentBtn) {
+    changeStudentBtn.addEventListener("click", () => {
+      studentNameInput.value = studentName;
+      nameError.classList.add("hidden");
+      nameModal.classList.remove("hidden");
+      setTimeout(() => {
+        studentNameInput.focus();
+        studentNameInput.select();
+      }, 30);
+    });
+  }
 
   let toastTimer = null;
   function showLockedMessage(msg) {
@@ -480,6 +578,7 @@ function doPost(e) {
         lockedToast.classList.add("hidden");
         if (currentTestId !== t.id) {
           currentTestId = t.id;
+          saveStudentSession();
           renderTestSelector();
           renderCurrentTest();
           window.scrollTo({ top: 0, behavior: "smooth" });
@@ -583,37 +682,96 @@ function doPost(e) {
         optionsList.appendChild(optLabel);
       });
 
+      const feedbackEl = document.createElement("div");
+      feedbackEl.className = "question-feedback hidden";
+      feedbackEl.id = `feedback-${q.id}`;
+
       card.appendChild(optionsList);
+      card.appendChild(feedbackEl);
       questionsContainer.appendChild(card);
     });
 
     if (isSubmitted) {
+      const wrongCount = (sub.total || TOTAL) - sub.score;
       resultTestTitle.textContent = `KẾT QUẢ ${test.title.toUpperCase()}`;
       resultTestName.textContent = test.title;
       finalScoreEl.textContent = sub.score;
       finalTotalEl.textContent = sub.total;
       finalPercentEl.textContent = `${sub.percentage}%`;
+      if (finalRightCountEl) finalRightCountEl.textContent = sub.score;
+      if (finalWrongCountEl) finalWrongCountEl.textContent = wrongCount;
       resultStudentNameEl.textContent = sub.name;
-      saveStatusTextEl.textContent = sub.saveStatus || "Đã lưu kết quả.";
+      saveStatusTextEl.textContent = sub.saveStatus || "Đã tự động lưu bài làm trên trình duyệt.";
       cloudStatusBadge.textContent = "Đã nộp bài";
       resultBanner.classList.remove("hidden");
       submitBar.classList.add("hidden");
+      updateProgress();
+      applyRightWrongOnlyUI(test, currentAnswers);
     } else {
       resultBanner.classList.add("hidden");
       submitBar.classList.remove("hidden");
       cloudStatusBadge.textContent = "Sẵn sàng";
+      updateProgress();
     }
+  }
 
-    updateProgress();
+  // Highlights ONLY whether each question is Right or Wrong (NEVER reveals the correct answer option!)
+  function applyRightWrongOnlyUI(test, chosenAnswers) {
+    test.questions.forEach((q) => {
+      const chosen = chosenAnswers[q.id] || null;
+      const isRight = Boolean(chosen && chosen === q.a);
+
+      document.querySelectorAll(`input[name="q_${test.id}_${q.id}"]`).forEach((inp) => {
+        inp.disabled = true;
+      });
+      ["A", "B", "C", "D"].forEach((letter) => {
+        const lbl = document.getElementById(`opt-${q.id}-${letter}`);
+        if (lbl) {
+          lbl.classList.add("locked");
+          lbl.classList.remove("chosen-correct", "chosen-wrong");
+        }
+      });
+
+      const card = document.getElementById(`question-${q.id}`);
+      if (card) {
+        card.classList.remove("is-correct", "is-wrong");
+        card.classList.add(isRight ? "is-correct" : "is-wrong");
+      }
+
+      const pill = document.getElementById(`pill-${q.id}`);
+      if (pill) {
+        pill.classList.remove("answered", "correct", "wrong");
+        pill.classList.add(isRight ? "correct" : "wrong");
+      }
+
+      if (chosen) {
+        const chosenLbl = document.getElementById(`opt-${q.id}-${chosen}`);
+        if (chosenLbl) {
+          chosenLbl.classList.add(isRight ? "chosen-correct" : "chosen-wrong");
+        }
+      }
+
+      const fb = document.getElementById(`feedback-${q.id}`);
+      if (fb) {
+        fb.classList.remove("hidden");
+        fb.textContent = isRight
+          ? `✓ Đúng — Bạn chọn (${chosen})`
+          : chosen
+            ? `✗ Sai — Bạn chọn (${chosen})`
+            : "✗ Sai — Chưa chọn đáp án";
+      }
+    });
   }
 
   function updateProgress() {
     const currentAnswers = answersByTest[currentTestId] || {};
+    const isSubmitted = Boolean(submissionsByTest[currentTestId]);
     const count = Object.keys(currentAnswers).length;
     answeredCountEl.textContent = count;
     answeredCountBottomEl.textContent = count;
     progressFill.style.width = `${Math.round((count / TOTAL) * 100)}%`;
 
+    if (isSubmitted) return;
     for (let num = Q_START; num <= Q_END; num++) {
       const pill = document.getElementById(`pill-${num}`);
       if (pill) {
@@ -622,7 +780,7 @@ function doPost(e) {
     }
   }
 
-  // Submit & Grade (ONLY displays X / 30; hides per-question answer keys)
+  // Submit & Grade (Shows total right/wrong + per-question right/wrong status; hides correct answers; auto-saves submission)
   submitTestBtn.addEventListener("click", async () => {
     if (!studentName) {
       nameModal.classList.remove("hidden");
@@ -635,7 +793,7 @@ function doPost(e) {
     if (submissionsByTest[currentTestId]) return;
 
     const test = testsById[currentTestId];
-    const currentAnswers = answersByTest[currentTestId] || {};
+    const currentAnswers = { ...(answersByTest[currentTestId] || {}) };
     const answered = Object.keys(currentAnswers).length;
 
     if (answered < TOTAL) {
@@ -649,23 +807,21 @@ function doPost(e) {
       if (chosen && chosen === q.a) {
         score++;
       }
-      document.querySelectorAll(`input[name="q_${currentTestId}_${q.id}"]`).forEach((inp) => {
-        inp.disabled = true;
-      });
-      ["A", "B", "C", "D"].forEach((letter) => {
-        const lbl = document.getElementById(`opt-${q.id}-${letter}`);
-        if (lbl) lbl.classList.add("locked");
-      });
     });
 
+    applyRightWrongOnlyUI(test, currentAnswers);
+
+    const wrongCount = TOTAL - score;
     const percentage = Math.round((score / TOTAL) * 100);
     const submittedTestId = currentTestId;
     const entry = {
       id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
       testId: test.id,
-      testTitle: test.title,
+      studentTestTitle: test.title,
+      testTitle: getAdminTestLabel(test),
       name: studentName,
       score,
+      wrongCount,
       total: TOTAL,
       percentage,
       sheet: SHEET_NAME,
@@ -675,10 +831,12 @@ function doPost(e) {
 
     submissionsByTest[submittedTestId] = {
       ...entry,
-      saveStatus: "Đang lưu kết quả..."
+      selectedAnswers: currentAnswers,
+      saveStatus: "Đã tự động lưu bài làm • Đang đồng bộ Google Sheets..."
     };
 
     saveLocalResult(entry);
+    saveStudentSession();
     renderTestSelector();
 
     // Display score banner
@@ -687,8 +845,10 @@ function doPost(e) {
     finalScoreEl.textContent = score;
     finalTotalEl.textContent = TOTAL;
     finalPercentEl.textContent = `${percentage}%`;
+    if (finalRightCountEl) finalRightCountEl.textContent = score;
+    if (finalWrongCountEl) finalWrongCountEl.textContent = wrongCount;
     resultStudentNameEl.textContent = studentName;
-    saveStatusTextEl.textContent = "Đang lưu kết quả...";
+    saveStatusTextEl.textContent = submissionsByTest[submittedTestId].saveStatus;
     resultBanner.classList.remove("hidden");
     submitBar.classList.add("hidden");
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -706,25 +866,34 @@ function doPost(e) {
         const respData = await res.json().catch(() => null);
         const ok = res.ok && (!respData || respData.status === "ok" || respData.result === "success");
         const msg = ok
-          ? "Đã lưu trên trang web & đồng bộ Google Sheets."
-          : "Đã lưu cục bộ (Google Sheets phản hồi lỗi đồng bộ).";
+          ? "Đã tự động lưu bài làm trên trình duyệt & đồng bộ Google Sheets."
+          : "Đã tự động lưu bài làm trên trình duyệt (Google Sheets phản hồi lỗi đồng bộ).";
         if (ok) markLocalEntrySynced(entry.id);
-        if (submissionsByTest[submittedTestId]) submissionsByTest[submittedTestId].saveStatus = msg;
+        if (submissionsByTest[submittedTestId]) {
+          submissionsByTest[submittedTestId].saveStatus = msg;
+          saveStudentSession();
+        }
         if (currentTestId === submittedTestId) {
           saveStatusTextEl.textContent = msg;
           cloudStatusBadge.textContent = ok ? "Đã nộp bài" : "Đã lưu cục bộ";
         }
       } catch {
-        const msg = "Đã lưu trên trang web (lỗi kết nối Google Sheets).";
-        if (submissionsByTest[submittedTestId]) submissionsByTest[submittedTestId].saveStatus = msg;
+        const msg = "Đã tự động lưu bài làm trên trình duyệt (lỗi kết nối Google Sheets).";
+        if (submissionsByTest[submittedTestId]) {
+          submissionsByTest[submittedTestId].saveStatus = msg;
+          saveStudentSession();
+        }
         if (currentTestId === submittedTestId) {
           saveStatusTextEl.textContent = msg;
           cloudStatusBadge.textContent = "Đã lưu cục bộ";
         }
       }
     } else {
-      const msg = "Đã lưu trên trình duyệt này.";
-      if (submissionsByTest[submittedTestId]) submissionsByTest[submittedTestId].saveStatus = msg;
+      const msg = "Đã tự động lưu bài làm trên trình duyệt này.";
+      if (submissionsByTest[submittedTestId]) {
+        submissionsByTest[submittedTestId].saveStatus = msg;
+        saveStudentSession();
+      }
       saveStatusTextEl.textContent = msg;
       cloudStatusBadge.textContent = "Đã nộp bài";
     }
@@ -732,8 +901,12 @@ function doPost(e) {
 
   // Retake current test
   retakeBtn.addEventListener("click", () => {
+    const test = testsById[currentTestId];
+    const label = test ? test.title : "đề này";
+    if (!confirm(`Bạn muốn xóa bài làm đã lưu của ${label} để làm lại từ đầu chứ?`)) return;
     answersByTest[currentTestId] = {};
     submissionsByTest[currentTestId] = null;
+    saveStudentSession();
     renderTestSelector();
     renderCurrentTest();
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -770,7 +943,7 @@ function doPost(e) {
         const loc = item.id ? localById[item.id] : null;
         merged.push({
           ...item,
-          testTitle: item.testTitle || (loc && loc.testTitle) || "Test 1"
+          testTitle: normalizeAdminTestLabel(item.testTitle || (loc && loc.testTitle), item.testId || (loc && loc.testId))
         });
       }
     });
@@ -843,21 +1016,22 @@ function doPost(e) {
     const nextLocked = testsList.find((t) => !unlockedTestIds.has(t.id));
     if (nextLocked) {
       unlockNextBtn.disabled = false;
-      unlockNextBtn.textContent = `🔓 Mở khóa tiếp theo (${nextLocked.title})`;
+      unlockNextBtn.textContent = `🔓 Mở khóa tiếp theo (${getAdminTestLabel(nextLocked)})`;
     } else {
       unlockNextBtn.disabled = true;
-      unlockNextBtn.textContent = "✓ Đã mở khóa đủ Test 1 – Test 5";
+      unlockNextBtn.textContent = `✓ Đã mở khóa đủ Test 1 – Test ${testsList.length}`;
     }
 
     testsList.forEach((t, idx) => {
       const isOpen = unlockedTestIds.has(t.id);
+      const adminLabel = getAdminTestLabel(t);
       const item = document.createElement("div");
       item.className = `unlock-item${isOpen ? " is-open" : ""}`;
 
       const topRow = document.createElement("div");
       topRow.className = "unlock-item-top";
       topRow.innerHTML = `
-        <span class="unlock-test-name">${escapeHtml(t.title)}</span>
+        <span class="unlock-test-name">${escapeHtml(adminLabel)}</span>
         <span class="unlock-badge ${isOpen ? "open" : "closed"}">${isOpen ? "Đang mở" : "Đang khóa 🔒"}</span>
       `;
       item.appendChild(topRow);
@@ -878,7 +1052,7 @@ function doPost(e) {
         actionBtn.type = "button";
         if (isOpen) {
           actionBtn.className = "btn btn-sm btn-outline";
-          actionBtn.textContent = `Khóa ${t.title}`;
+          actionBtn.textContent = `Khóa ${adminLabel}`;
           actionBtn.addEventListener("click", () => {
             // Locking Test k also locks subsequent tests > k to preserve sequential order
             const keep = testsList.slice(0, idx).map((x) => x.id).filter((id) => unlockedTestIds.has(id));
@@ -886,7 +1060,7 @@ function doPost(e) {
           });
         } else {
           actionBtn.className = `btn btn-sm ${prevOpen ? "btn-primary" : "btn-secondary"}`;
-          actionBtn.textContent = prevOpen ? `🔓 Mở khóa ${t.title}` : `Mở theo thứ tự (đến ${t.title})`;
+          actionBtn.textContent = prevOpen ? `🔓 Mở khóa ${adminLabel}` : `Mở theo thứ tự (đến ${adminLabel})`;
           actionBtn.addEventListener("click", () => {
             // Unlock sequentially from Test 1 through Test k
             const openUpToHere = testsList.slice(0, idx + 1).map((x) => x.id);
@@ -942,7 +1116,8 @@ function doPost(e) {
     const q = adminSearchInput.value.trim().toLowerCase();
 
     const filtered = cachedResults.filter((r) => {
-      const matchTest = filterTest === "ALL" || String(r.testTitle || "Test 1") === filterTest;
+      const label = normalizeAdminTestLabel(r.testTitle, r.testId);
+      const matchTest = filterTest === "ALL" || label === filterTest;
       const matchName = String(r.name || "").toLowerCase().includes(q);
       return matchTest && matchName;
     });
@@ -967,7 +1142,7 @@ function doPost(e) {
       .map((r, idx) => {
         const dateStr = new Date(r.timestamp).toLocaleString("vi-VN");
         const pct = r.percentage ?? Math.round((Number(r.score) / TOTAL) * 100);
-        const testLabel = r.testTitle || "Test 1";
+        const testLabel = normalizeAdminTestLabel(r.testTitle, r.testId);
         return `
           <tr>
             <td>${idx + 1}</td>
@@ -1001,7 +1176,8 @@ function doPost(e) {
     const filterTest = adminTestFilter.value;
     const q = adminSearchInput.value.trim().toLowerCase();
     const rowsToExport = cachedResults.filter((r) => {
-      const matchTest = filterTest === "ALL" || String(r.testTitle || "Test 1") === filterTest;
+      const label = normalizeAdminTestLabel(r.testTitle, r.testId);
+      const matchTest = filterTest === "ALL" || label === filterTest;
       const matchName = String(r.name || "").toLowerCase().includes(q);
       return matchTest && matchName;
     });
@@ -1014,7 +1190,7 @@ function doPost(e) {
     const header = ["STT", "Bai Test", "Ho ten", "Diem", "Tong cau", "Ti le (%)", "Thoi gian", "Nguon"];
     const rows = rowsToExport.map((r, i) => [
       i + 1,
-      sanitizeCsvCell(r.testTitle || "Test 1"),
+      sanitizeCsvCell(normalizeAdminTestLabel(r.testTitle, r.testId)),
       sanitizeCsvCell(r.name || ""),
       r.score,
       r.total || TOTAL,
@@ -1064,6 +1240,7 @@ function doPost(e) {
 
   // Initialize
   loadCachedUnlocked();
+  loadStudentSession();
   renderTestSelector();
   renderCurrentTest();
   fetchCloudUnlockedConfig();

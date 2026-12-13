@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ETS 2026 TOEIC Part 5 (Test 1 – Test 5)</title>
+  <title>ETS 2026 TOEIC Part 5 (Test 1 – Test 7)</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
@@ -13,7 +13,7 @@
       <div class="modal-badge">ETS 2026 • TOEIC PART 5</div>
       <h1>Chào mừng bạn đến với bài luyện tập</h1>
       <p class="modal-subtitle">
-        Hệ thống gồm <strong>5 đề thi (Test 1 – Test 5)</strong>, mỗi đề <strong>30 câu</strong> (Câu 101–130). Vui lòng nhập họ và tên của bạn trước khi bắt đầu làm bài.
+        Hệ thống gồm <strong>7 đề thi (Test 1 – Test 7)</strong>, mỗi đề <strong>30 câu</strong> (Câu 101–130). Vui lòng nhập họ và tên của bạn trước khi bắt đầu làm bài.
       </p>
       <form id="nameForm" class="modal-form">
         <label for="studentNameInput">Họ và tên học viên <span class="required">*</span></label>
@@ -38,13 +38,14 @@
     <div class="header-inner">
       <div class="brand">
         <div class="brand-title">ETS 2026 TOEIC Part 5</div>
-        <div class="brand-sub">Bộ 5 đề thực chiến (Test 1 – Test 5 • 30 câu/đề)</div>
+        <div class="brand-sub">Bộ 7 đề thực chiến (Test 1 – Test 7 • 30 câu/đề)</div>
       </div>
 
       <div class="header-right">
         <div id="studentBadge" class="student-badge hidden">
           <span class="student-label">Học viên:</span>
           <strong id="studentNameDisplay"></strong>
+          <button id="changeStudentBtn" type="button" class="change-student-btn" title="Đổi học viên khác">Đổi tên</button>
         </div>
 
         <nav class="tabs" role="tablist">
@@ -62,7 +63,7 @@
   <main class="container">
     <!-- TAB 1: STUDENT TEST -->
     <section id="testTab" class="tab-panel active">
-      <!-- Sequential Test Selector (Test 1 -> Test 5) -->
+      <!-- Sequential Test Selector (Test 1 -> Test 7) -->
       <div class="test-selector-card">
         <div class="test-selector-header">
           <div>
@@ -92,7 +93,7 @@
         <div id="questionNavPills" class="question-pills"></div>
       </div>
 
-      <!-- Result Banner (ONLY shown after clicking Submit on current test) -->
+      <!-- Result Banner (shown after clicking Submit or when viewing a saved submission) -->
       <div id="resultBanner" class="result-banner hidden">
         <div class="result-score-box">
           <div id="resultTestTitle" class="result-label">KẾT QUẢ TEST 1</div>
@@ -105,8 +106,12 @@
         <div class="result-meta">
           <p><strong>Học viên:</strong> <span id="resultStudentName"></span></p>
           <p><strong>Đề thi:</strong> <span id="resultTestName"></span></p>
+          <div class="score-breakdown-chips">
+            <span class="breakdown-chip is-right">✓ Số câu đúng: <strong id="finalRightCount">0</strong> / 30</span>
+            <span class="breakdown-chip is-wrong">✗ Số câu sai: <strong id="finalWrongCount">0</strong> / 30</span>
+          </div>
           <p><strong>Trạng thái lưu:</strong> <span id="saveStatusText"></span></p>
-          <p class="muted-note">Bài làm đã được khóa. Đáp án chi tiết được ẩn theo chế độ kiểm tra.</p>
+          <p class="muted-note">Kéo xuống để xem kết quả từng câu: câu đúng tô xanh (✓ Đúng), câu sai tô đỏ (✗ Sai). Đáp án đúng được ẩn.</p>
           <div class="result-actions">
             <button id="retakeBtn" class="btn btn-secondary">Làm lại đề này</button>
           </div>
@@ -153,9 +158,9 @@
         <div class="unlock-manager-card">
           <div class="unlock-manager-header">
             <div>
-              <h3>Quản lý Mở khóa Đề thi (Test 1 – Test 5)</h3>
+              <h3>Quản lý Mở khóa Đề thi (Test 1 – Test 7)</h3>
               <p class="muted">
-                Mặc định chỉ mở <strong>Test 1</strong>. Khi bạn mở khóa các đề tiếp theo tại đây, toàn bộ máy học viên sẽ tự động mở khóa theo.
+                Mặc định chỉ mở <strong>Test 1</strong>. Khi bạn mở khóa các đề tiếp theo tại đây, toàn bộ máy học viên sẽ tự động mở khóa theo (trên giao diện học viên hiển thị là Test 1 – Test 7).
               </p>
             </div>
             <div class="unlock-quick-actions">
@@ -174,7 +179,7 @@
         <div class="admin-header-row">
           <div>
             <h2>Bảng điểm học viên</h2>
-            <p class="muted">Tổng hợp kết quả ETS 2026 Part 5 (Test 1 – Test 5) • Tab Sheet: <code id="targetSheetLabel"></code></p>
+            <p class="muted">Tổng hợp kết quả ETS 2026 Part 5 (Test 1 – Test 7) • Tab Sheet: <code id="targetSheetLabel"></code></p>
           </div>
           <div class="admin-actions">
             <button id="refreshResultsBtn" class="btn btn-secondary">Làm mới</button>
@@ -184,7 +189,7 @@
         </div>
 
         <div id="configUpgradeNotice" class="warning-banner hidden">
-          <strong>Lưu ý cập nhật Apps Script (1 lần):</strong> Để tính năng <em>đồng bộ Mở khóa Test 2–5 cho mọi máy học viên</em> và cột <em>Bài Test</em> hoạt động trên Google Sheet, hãy mở mục <em>"Cấu hình đồng bộ Google Sheets"</em> ở cuối trang, bấm <strong>Sao chép mã Code.gs mới nhất</strong> và cập nhật bản triển khai (New version) trên Apps Script.
+          <strong>Lưu ý cập nhật Apps Script (1 lần):</strong> Để tính năng <em>đồng bộ Mở khóa Test 2–7 cho mọi máy học viên</em> và cột <em>Bài Test</em> hoạt động trên Google Sheet, hãy mở mục <em>"Cấu hình đồng bộ Google Sheets"</em> ở cuối trang, bấm <strong>Sao chép mã Code.gs mới nhất</strong> và cập nhật bản triển khai (New version) trên Apps Script.
         </div>
 
         <!-- Stats Cards -->
@@ -206,12 +211,14 @@
         <!-- Filter by Test & Search by Name -->
         <div class="toolbar">
           <select id="adminTestFilter" class="filter-select">
-            <option value="ALL">Tất cả đề (Test 1 – Test 5)</option>
+            <option value="ALL">Tất cả đề (Test 1 – Test 7)</option>
             <option value="Test 1">Test 1</option>
             <option value="Test 2">Test 2</option>
             <option value="Test 3">Test 3</option>
             <option value="Test 4">Test 4</option>
             <option value="Test 5">Test 5</option>
+            <option value="Test 6 (Test 9 ETS)">Test 6 (Test 9 ETS)</option>
+            <option value="Test 7 (Test 10 ETS)">Test 7 (Test 10 ETS)</option>
           </select>
           <input
             id="adminSearchInput"
@@ -245,7 +252,7 @@
 
         <!-- Cloud Sync Configuration -->
         <details class="sync-config-card">
-          <summary>Cấu hình đồng bộ Google Sheets & Mã Code.gs đa tab + mở khóa đề</summary>
+          <summary>Cấu hình đồng bộ Google Sheets &amp; Mã Code.gs đa tab + mở khóa đề</summary>
           <div class="sync-config-body">
             <p class="muted">
               Dữ liệu điểm đổ về tab <code id="syncSheetCode"></code> và trạng thái mở khóa đề lưu tại tab <code>_AppConfig</code> trên cùng Google Sheet.

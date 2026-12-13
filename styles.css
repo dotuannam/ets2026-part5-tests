@@ -451,6 +451,18 @@ body {
   color: var(--primary);
 }
 
+.q-pill.correct {
+  background: #dcfce7;
+  border-color: #86efac;
+  color: #15803d;
+}
+
+.q-pill.wrong {
+  background: #fee2e2;
+  border-color: #fca5a5;
+  color: #b91c1c;
+}
+
 /* Result Banner */
 .result-banner {
   background: var(--card);
@@ -504,6 +516,51 @@ body {
 
 .result-meta p {
   margin: 4px 0;
+}
+
+.score-breakdown-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 8px 0;
+}
+
+.breakdown-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+.breakdown-chip.is-right {
+  background: #dcfce7;
+  color: #15803d;
+  border: 1px solid #86efac;
+}
+
+.breakdown-chip.is-wrong {
+  background: #fee2e2;
+  color: #b91c1c;
+  border: 1px solid #fca5a5;
+}
+
+.change-student-btn {
+  margin-left: 8px;
+  background: rgba(37, 99, 235, 0.12);
+  border: none;
+  color: #1e40af;
+  font-size: 0.78rem;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.change-student-btn:hover {
+  background: rgba(37, 99, 235, 0.22);
 }
 
 .muted-note {
@@ -628,6 +685,46 @@ body {
 .option-label.locked {
   cursor: default;
   opacity: 0.92;
+}
+
+.question-card.is-correct {
+  border-color: #86efac;
+  background: #f0fdf4;
+}
+
+.question-card.is-wrong {
+  border-color: #fca5a5;
+  background: #fef2f2;
+}
+
+.option-label.chosen-correct {
+  border-color: #16a34a !important;
+  background: #dcfce7 !important;
+  color: #14532d;
+  font-weight: 700;
+}
+
+.option-label.chosen-wrong {
+  border-color: #dc2626 !important;
+  background: #fee2e2 !important;
+  color: #7f1d1d;
+  font-weight: 700;
+}
+
+.question-feedback {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px dashed rgba(100, 116, 139, 0.25);
+  font-size: 0.88rem;
+  font-weight: 700;
+}
+
+.question-card.is-correct .question-feedback {
+  color: #15803d;
+}
+
+.question-card.is-wrong .question-feedback {
+  color: #b91c1c;
 }
 
 /* Submit Bar */
