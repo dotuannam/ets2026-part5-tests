@@ -9,6 +9,7 @@
   const Q_END = window.APP_CONFIG.QUESTION_END || 130;
   const SHEET_NAME = window.APP_CONFIG.SHEET_NAME || "ETS2026_Part 5_Tests 1-5";
   const CONFIG_KEY = window.APP_CONFIG.CONFIG_KEY || "ets2026_part5_unlocked_tests";
+  const EF = window.ToeicExamFeatures;
 
   const SHARED_GAS_V3_CODE = `// Google Apps Script Web App v4.1 — Dùng chung cho toàn bộ 4 trang Mini Test TOEIC
 // Cập nhật: Deploy -> Manage deployments -> Edit (biểu tượng cây bút) -> Version: New version -> Deploy
@@ -447,6 +448,7 @@ function doPost(e) {
       if (!raw || typeof raw !== "object") return;
       if (typeof raw.studentName === "string" && raw.studentName.trim().length >= 2) {
         studentName = raw.studentName.trim();
+        if (EF) EF.ensureStudent(studentName);
         studentNameDisplay.textContent = studentName;
         studentBadge.classList.remove("hidden");
         nameModal.classList.add("hidden");
@@ -506,6 +508,7 @@ function doPost(e) {
     nameError.classList.add("hidden");
     const prevName = studentName;
     studentName = val;
+    if (EF) EF.ensureStudent(val);
     if (prevName && prevName.toLowerCase() !== val.toLowerCase()) {
       // Switching to a different student starts a fresh working session (Admin history in STORAGE_KEY_RESULTS is preserved)
       testsList.forEach((t) => {
@@ -713,6 +716,27 @@ function doPost(e) {
       cloudStatusBadge.textContent = "Sẵn sàng";
       updateProgress();
     }
+    refreshStartGate();
+  }
+
+  function refreshStartGate() {
+    if (!EF) return;
+    const test = testsById[currentTestId];
+    const isSubmitted = Boolean(submissionsByTest[currentTestId]);
+    const label = test ? test.title : currentTestId;
+    EF.syncStartGate({
+      isActiveOrDone: isSubmitted || EF.isStarted(currentTestId),
+      badge: `ETS 2026 PART 5 • ${label.toUpperCase()}`,
+      title: `Sẵn sàng làm ${label}`,
+      subtitle: `${label} gồm 30 câu hỏi (Câu 101–130). Nhấn Bắt đầu làm bài để mở đề và bắt đầu tính thời gian làm bài.`,
+      chips: [`Học viên: ${studentName || "Chưa nhập"}`, label, "30 câu (101–130)"],
+      buttonText: `▶ Bắt đầu làm bài (${label})`,
+      onStart: () => {
+        EF.startTimer(currentTestId);
+        refreshStartGate();
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
+    });
   }
 
   // Highlights ONLY whether each question is Right or Wrong (NEVER reveals the correct answer option!)
@@ -811,9 +835,15 @@ function doPost(e) {
 
     applyRightWrongOnlyUI(test, currentAnswers);
 
+    const submittedTestId = currentTestId;
+    const durationSeconds = EF ? EF.getElapsedSeconds(submittedTestId) : 0;
+    const durationFormatted = EF ? EF.formatDuration(durationSeconds) : "";
+    if (EF) EF.clearTimer(submittedTestId);
+
+    const questionDetails = EF ? EF.buildQuestionDetails(test.questions, currentAnswers) : [];
+
     const wrongCount = TOTAL - score;
     const percentage = Math.round((score / TOTAL) * 100);
-    const submittedTestId = currentTestId;
     const entry = {
       id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
       testId: test.id,
@@ -824,6 +854,8 @@ function doPost(e) {
       wrongCount,
       total: TOTAL,
       percentage,
+      durationSeconds,
+      durationFormatted,
       sheet: SHEET_NAME,
       timestamp: new Date().toISOString(),
       source: "Local"
@@ -861,7 +893,11 @@ function doPost(e) {
         const res = await fetch(buildSheetSyncUrl(baseUrl), {
           method: "POST",
           headers: { "Content-Type": "text/plain;charset=utf-8" },
-          body: JSON.stringify(entry)
+          body: JSON.stringify({
+            ...entry,
+            examLabel: `ETS 2026 Part 5 — ${getAdminTestLabel(test)}`,
+            questionDetails
+          })
         });
         const respData = await res.json().catch(() => null);
         const ok = res.ok && (!respData || respData.status === "ok" || respData.result === "success");
@@ -906,6 +942,7 @@ function doPost(e) {
     if (!confirm(`Bạn muốn xóa bài làm đã lưu của ${label} để làm lại từ đầu chứ?`)) return;
     answersByTest[currentTestId] = {};
     submissionsByTest[currentTestId] = null;
+    if (EF) EF.clearTimer(currentTestId);
     saveStudentSession();
     renderTestSelector();
     renderCurrentTest();
@@ -985,6 +1022,7 @@ function doPost(e) {
         renderAdminUnlockManager();
         fetchCloudUnlockedConfig();
         const cloudRows = extractCloudRowsFromPayload(data) || [];
+        if (EF) EF.onAdminUnlocked(entered, data);
         mergeAndCacheEtsResults(cloudRows);
       } else {
         passcodeError.textContent = "Passcode không đúng. Vui lòng thử lại.";
@@ -1003,6 +1041,7 @@ function doPost(e) {
     adminUnlocked = false;
     adminSessionPasscode = "";
     cachedResults = [];
+    if (EF) EF.onAdminLocked();
     adminDashboard.classList.add("hidden");
     adminLockCard.classList.remove("hidden");
   });
@@ -1102,7 +1141,10 @@ function doPost(e) {
           return;
         }
         const rows = extractCloudRowsFromPayload(data);
-        if (rows !== null) cloud = rows;
+        if (rows !== null) {
+          cloud = rows;
+          if (EF) EF.applyCloudMetadata(data);
+        }
       } catch {
         // Fallback to local only
       }
@@ -1134,7 +1176,7 @@ function doPost(e) {
     }
 
     if (filtered.length === 0) {
-      resultsTableBody.innerHTML = `<tr><td colspan="7" class="empty-cell">Chưa có dữ liệu bài làm phù hợp.</td></tr>`;
+      resultsTableBody.innerHTML = `<tr><td colspan="8" class="empty-cell">Chưa có dữ liệu bài làm phù hợp.</td></tr>`;
       return;
     }
 
@@ -1143,6 +1185,7 @@ function doPost(e) {
         const dateStr = new Date(r.timestamp).toLocaleString("vi-VN");
         const pct = r.percentage ?? Math.round((Number(r.score) / TOTAL) * 100);
         const testLabel = normalizeAdminTestLabel(r.testTitle, r.testId);
+        const dur = r.durationFormatted || (EF && r.durationSeconds ? EF.formatDurationCompact(r.durationSeconds) : "—");
         return `
           <tr>
             <td>${idx + 1}</td>
@@ -1150,6 +1193,7 @@ function doPost(e) {
             <td><strong>${escapeHtml(r.name)}</strong></td>
             <td><strong>${r.score} / ${r.total || TOTAL}</strong></td>
             <td>${pct}%</td>
+            <td>${escapeHtml(dur)}</td>
             <td>${escapeHtml(dateStr)}</td>
             <td>${escapeHtml(r.source || "Local")}</td>
           </tr>
@@ -1187,7 +1231,7 @@ function doPost(e) {
       return;
     }
 
-    const header = ["STT", "Bai Test", "Ho ten", "Diem", "Tong cau", "Ti le (%)", "Thoi gian", "Nguon"];
+    const header = ["STT", "Bai Test", "Ho ten", "Diem", "Tong cau", "Ti le (%)", "Thoi luong", "Thoi gian", "Nguon"];
     const rows = rowsToExport.map((r, i) => [
       i + 1,
       sanitizeCsvCell(normalizeAdminTestLabel(r.testTitle, r.testId)),
@@ -1195,6 +1239,7 @@ function doPost(e) {
       r.score,
       r.total || TOTAL,
       r.percentage ?? Math.round((Number(r.score) / TOTAL) * 100),
+      sanitizeCsvCell(r.durationFormatted || (EF && r.durationSeconds ? EF.formatDurationCompact(r.durationSeconds) : "")),
       sanitizeCsvCell(new Date(r.timestamp).toLocaleString("vi-VN")),
       sanitizeCsvCell(r.source || "Local")
     ]);
@@ -1223,8 +1268,8 @@ function doPost(e) {
 
   copyGasCodeBtn.addEventListener("click", async () => {
     try {
-      await navigator.clipboard.writeText(SHARED_GAS_V3_CODE);
-      syncSaveMsg.textContent = "✓ Đã sao chép mã Code.gs mới nhất (hỗ trợ Mở khóa đề & Đa tab)! Hãy dán vào Extensions → Apps Script trên Google Sheet và bấm Deploy → Manage deployments → Edit → New version.";
+      await navigator.clipboard.writeText(window.TOEIC_SHARED_GAS_CODE || SHARED_GAS_V3_CODE);
+      syncSaveMsg.textContent = "✓ Đã sao chép mã Code.gs v4.2 mới nhất (hỗ trợ Email thông báo, Thời lượng, Mở khóa đề & Đa tab)! Hãy dán vào Extensions → Apps Script trên Google Sheet và bấm Deploy → Manage deployments → Edit → New version.";
     } catch {
       syncSaveMsg.textContent = "Không thể sao chép tự động. Vui lòng mở file google-apps-script/Code.gs trong mã nguồn.";
     }

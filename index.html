@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>ETS 2026 TOEIC Part 5 (Test 1 – Test 7)</title>
   <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="exam-features.css" />
   <link rel="stylesheet" href="review-mode.css" />
 </head>
 <body>
@@ -26,7 +27,7 @@
           required
         />
         <p id="nameError" class="error-text hidden">Vui lòng nhập họ và tên hợp lệ (tối thiểu 2 ký tự).</p>
-        <button type="submit" class="btn btn-primary btn-full">Bắt đầu làm bài</button>
+        <button type="submit" class="btn btn-primary btn-full">Tiếp tục</button>
       </form>
       <div class="modal-footer">
         <button id="modalAdminBtn" type="button" class="modal-admin-link">Dành cho Giáo viên / Quản trị (Admin) &rarr;</button>
@@ -78,6 +79,8 @@
         <div id="testSelectorBar" class="test-selector-bar"></div>
         <p id="lockedToast" class="locked-toast hidden"></p>
       </div>
+
+      <div id="testStartGate" class="test-start-gate hidden"></div>
 
       <!-- Progress Tracker -->
       <div class="progress-bar-card">
@@ -189,6 +192,8 @@
 
         <hr class="admin-divider" />
 
+        <div id="adminEmailNotifySlot"></div>
+
         <!-- SECTION B: SCOREBOARD -->
         <div class="admin-header-row">
           <div>
@@ -252,13 +257,14 @@
                 <th>Họ và tên</th>
                 <th>Điểm</th>
                 <th>Tỉ lệ</th>
+                <th>Thời lượng</th>
                 <th>Thời gian nộp</th>
                 <th>Nguồn</th>
               </tr>
             </thead>
             <tbody id="resultsTableBody">
               <tr>
-                <td colspan="7" class="empty-cell">Chưa có dữ liệu bài làm.</td>
+                <td colspan="8" class="empty-cell">Chưa có dữ liệu bài làm.</td>
               </tr>
             </tbody>
           </table>
@@ -292,6 +298,7 @@
 
   <script src="config.js"></script>
   <script src="data.js"></script>
+  <script src="exam-features.js"></script>
   <script src="app.js"></script>
   <script src="review-mode.js"></script>
 </body>
