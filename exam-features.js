@@ -260,11 +260,21 @@ function doPost(e) {
   const SHEET_NAME = CFG.SHEET_NAME || document.title || "TOEIC_Test";
   const STORAGE_KEY_TIMERS = `toeic_hidden_timers_v1_${String(SHEET_NAME).replace(/[^a-zA-Z0-9_-]/g, "_")}`;
   const STORAGE_KEY_EMAIL_CACHE = `toeic_email_cfg_cache_v1_${String(SHEET_NAME).replace(/[^a-zA-Z0-9_-]/g, "_")}`;
+  const STORAGE_KEY_AUDIO_CACHE = `toeic_audio_links_cache_v1_${String(SHEET_NAME).replace(/[^a-zA-Z0-9_-]/g, "_")}`;
+  const AUDIO_CONFIG_KEY = `audio_links::${SHEET_NAME}`;
+  const GRADING_CONFIG_KEY = CFG.GRADING_CONFIG_KEY || "";
+  const DEFAULT_GRADING_MODE = CFG.DEFAULT_GRADING_MODE || "show_answers";
+  const VALID_GRADING_MODES = new Set(["show_answers", "right_wrong_only", "score_only"]);
+  const STORAGE_KEY_GRADING_CACHE = `toeic_ef_grading_cache_v1_${String(SHEET_NAME).replace(/[^a-zA-Z0-9_-]/g, "_")}`;
 
   // Admin passcode is strictly kept in private closure memory during active unlocked session and wiped on lock
   let activePasscode = "";
   let emailNotifySupported = true;
   let emailConfigState = loadCachedEmailConfig();
+  let audioLinksState = loadCachedAudioLinks();
+  let lastAudioFetchAt = 0;
+  let gradingModesState = loadCachedGradingModes();
+  const gradingListeners = [];
   let timerState = loadTimerState();
   let activeStartHandler = null;
 
@@ -395,6 +405,7 @@ function doPost(e) {
       testTab.classList.remove("awaiting-start");
       gate.classList.add("hidden");
       activeStartHandler = null;
+      if (isListeningApp()) renderStudentAudioBanner();
       return;
     }
 
@@ -430,6 +441,7 @@ function doPost(e) {
 
     gate.classList.remove("hidden");
     testTab.classList.add("awaiting-start");
+    if (isListeningApp()) renderStudentAudioBanner();
   }
 
   // ---------- Question Breakdown Builder ----------
@@ -461,7 +473,14 @@ function doPost(e) {
 
   // ---------- Admin Email Notification UI ----------
   function getAppsScriptUrl() {
+    if (CFG.SYNC_URL_STORAGE_KEY) {
+      const customVal = localStorage.getItem(CFG.SYNC_URL_STORAGE_KEY);
+      if (customVal) return customVal;
+    }
     const lsKeys = [
+      "ybm2026_part12_apps_script_url",
+      "ybm2026_part5_apps_script_url",
+      "toeic_part6_practice_apps_script_url",
       "toeic_part7_apps_script_url",
       "toeic_part5_hk3_test1_apps_script_url",
       "ets2026_part5_apps_script_url",
@@ -476,9 +495,430 @@ function doPost(e) {
     return CFG.APPS_SCRIPT_URL || "";
   }
 
-  function renderAdminEmailCard() {
+  function ensureSlotWrappers() {
     const slot = document.getElementById("adminEmailNotifySlot");
-    if (!slot) return;
+    if (!slot) return { emailWrap: null, audioWrap: null };
+    let emailWrap = document.getElementById("efEmailSlotWrap");
+    let audioWrap = document.getElementById("efAudioSlotWrap");
+    if (!emailWrap || !audioWrap) {
+      slot.innerHTML = `<div id="efEmailSlotWrap"></div><div id="efAudioSlotWrap"></div>`;
+      emailWrap = document.getElementById("efEmailSlotWrap");
+      audioWrap = document.getElementById("efAudioSlotWrap");
+    }
+    return { emailWrap, audioWrap };
+  }
+
+  function isListeningApp() {
+    const qEnd = Number(CFG.QUESTION_END || 0);
+    if (qEnd > 0 && qEnd <= 100) return true;
+    if (Array.isArray(window.TEST_PARTS) && window.TEST_PARTS.some((p) => /^part[1234]$/i.test(String(p.id || "")))) {
+      return true;
+    }
+    if (
+      Array.isArray(window.ALL_TESTS) &&
+      window.ALL_TESTS[0] &&
+      Array.isArray(window.ALL_TESTS[0].parts) &&
+      window.ALL_TESTS[0].parts.some((p) => /^part[1234]$/i.test(String(p.id || "")))
+    ) {
+      return true;
+    }
+    return false;
+  }
+
+  function getAudioTestEntries() {
+    if (Array.isArray(window.ALL_TESTS) && window.ALL_TESTS.length > 0) {
+      return window.ALL_TESTS.map((t) => ({ id: t.id, label: t.adminTitle || t.title }));
+    }
+    return [{ id: "default", label: CFG.TEST_TITLE || CFG.APP_TITLE || document.title || "Bài thi Listening" }];
+  }
+
+  function normalizeAudioUrl(raw) {
+    const trimmed = String(raw || "").trim();
+    if (!trimmed) return "";
+    if (/^(javascript|data|vbscript|file):/i.test(trimmed)) return "";
+    if (/^https?:\/\//i.test(trimmed)) return trimmed;
+    if (!/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(trimmed) && trimmed.includes(".")) {
+      return `https://${trimmed}`;
+    }
+    return "";
+  }
+
+  function isDirectAudioUrl(url) {
+    return /\.(mp3|wav|m4a|ogg|aac|opus)(\?.*|#.*)?$/i.test(String(url || ""));
+  }
+
+  function getCurrentAudioTestEntry() {
+    if (Array.isArray(window.ALL_TESTS) && window.ALL_TESTS.length > 0) {
+      const activeChip = document.querySelector("#testSelectorBar .test-chip.active");
+      if (activeChip && activeChip.id) {
+        const m = activeChip.id.match(/^select-(.+)$/);
+        if (m) {
+          const found = window.ALL_TESTS.find((t) => t.id === m[1]);
+          if (found) return { id: found.id, label: found.title };
+        }
+      }
+      const badgeEl = document.getElementById("activeTestBadge");
+      const badgeText = badgeEl ? badgeEl.textContent.trim() : "";
+      if (badgeText) {
+        const foundByTitle = window.ALL_TESTS.find((t) => t.title === badgeText);
+        if (foundByTitle) return { id: foundByTitle.id, label: foundByTitle.title };
+      }
+      return { id: window.ALL_TESTS[0].id, label: window.ALL_TESTS[0].title };
+    }
+    return { id: "default", label: CFG.TEST_TITLE || CFG.APP_TITLE || document.title || "Bài thi Listening" };
+  }
+
+  function ensureStudentAudioBannerEl() {
+    let el = document.getElementById("studentAudioBanner");
+    if (el) return el;
+    const testTab = document.getElementById("testTab");
+    if (!testTab) return null;
+    el = document.createElement("div");
+    el.id = "studentAudioBanner";
+    el.className = "student-audio-banner hidden";
+    const gate = document.getElementById("testStartGate");
+    if (gate && gate.parentElement === testTab) {
+      gate.insertAdjacentElement("afterend", el);
+    } else {
+      testTab.prepend(el);
+    }
+    return el;
+  }
+
+  function getAudioLinkForId(id) {
+    const direct = audioLinksState[id];
+    if (direct) return direct;
+    if (id === "test1" && audioLinksState.default) return audioLinksState.default;
+    return "";
+  }
+
+  function renderStudentAudioBanner() {
+    if (!isListeningApp()) return;
+    const bannerEl = ensureStudentAudioBannerEl();
+    if (!bannerEl) return;
+
+    const entry = getCurrentAudioTestEntry();
+    const isMultiTest = Array.isArray(window.ALL_TESTS) && window.ALL_TESTS.length > 0;
+    const safeUrl = normalizeAudioUrl(getAudioLinkForId(entry.id));
+
+    if (!safeUrl) {
+      bannerEl.innerHTML = "";
+      bannerEl.classList.add("hidden");
+      return;
+    }
+
+    const titleText = isMultiTest ? `🎧 File nghe — ${entry.label}` : "🎧 File nghe";
+    const playerHtml = isDirectAudioUrl(safeUrl)
+      ? `<audio class="student-audio-player" controls preload="none" src="${escapeHtml(safeUrl)}"></audio>`
+      : "";
+
+    bannerEl.innerHTML = `
+      <div class="student-audio-main">
+        <div class="student-audio-info">
+          <div class="student-audio-title">${escapeHtml(titleText)}</div>
+          <a class="student-audio-link" href="${escapeHtml(safeUrl)}" target="_blank" rel="noopener noreferrer" title="${escapeHtml(safeUrl)}">${escapeHtml(safeUrl)}</a>
+        </div>
+        <div class="student-audio-actions">
+          <a class="btn btn-primary btn-sm student-audio-open-btn" href="${escapeHtml(safeUrl)}" target="_blank" rel="noopener noreferrer">▶ Mở file nghe</a>
+          <button type="button" class="btn btn-outline btn-sm student-audio-copy-btn">📋 Copy link</button>
+        </div>
+      </div>
+      ${playerHtml}
+      <p class="student-audio-copy-feedback hidden"></p>
+    `;
+    bannerEl.classList.remove("hidden");
+
+    const copyBtn = bannerEl.querySelector(".student-audio-copy-btn");
+    const feedbackEl = bannerEl.querySelector(".student-audio-copy-feedback");
+    if (copyBtn) {
+      copyBtn.addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText(safeUrl);
+          const orig = copyBtn.textContent;
+          copyBtn.textContent = "✓ Đã copy!";
+          if (feedbackEl) {
+            feedbackEl.textContent = "✓ Đã sao chép link file nghe!";
+            feedbackEl.classList.remove("hidden");
+          }
+          setTimeout(() => {
+            copyBtn.textContent = orig;
+            if (feedbackEl) feedbackEl.classList.add("hidden");
+          }, 1800);
+        } catch {
+          prompt("Sao chép link file nghe:", safeUrl);
+        }
+      });
+    }
+  }
+
+  function loadCachedAudioLinks() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(STORAGE_KEY_AUDIO_CACHE) || "null");
+      if (raw && typeof raw === "object") return { ...raw };
+    } catch {
+      // Ignore
+    }
+    return {};
+  }
+
+  function saveCachedAudioLinks() {
+    try {
+      localStorage.setItem(STORAGE_KEY_AUDIO_CACHE, JSON.stringify(audioLinksState));
+    } catch {
+      // Ignore quota
+    }
+  }
+
+  function loadCachedGradingModes() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(STORAGE_KEY_GRADING_CACHE) || "null");
+      if (raw && typeof raw === "object") return { ...raw };
+    } catch {
+      // Ignore
+    }
+    return {};
+  }
+
+  function saveCachedGradingModes() {
+    try {
+      localStorage.setItem(STORAGE_KEY_GRADING_CACHE, JSON.stringify(gradingModesState));
+    } catch {
+      // Ignore quota
+    }
+  }
+
+  function getGradingMode(testId) {
+    const id = String(testId || "default").trim() || "default";
+    let mode = gradingModesState[id];
+    if (!mode && id === "test1") mode = gradingModesState.default;
+    if (!mode && id === "default") mode = gradingModesState.test1;
+    if (VALID_GRADING_MODES.has(mode)) return mode;
+    return VALID_GRADING_MODES.has(DEFAULT_GRADING_MODE) ? DEFAULT_GRADING_MODE : "show_answers";
+  }
+
+  function onGradingModesUpdated(cb) {
+    if (typeof cb === "function") gradingListeners.push(cb);
+  }
+
+  async function loadCloudGradingModes() {
+    if (!GRADING_CONFIG_KEY) return;
+    const baseUrl = getAppsScriptUrl();
+    if (!baseUrl) return;
+    try {
+      const sep = baseUrl.includes("?") ? "&" : "?";
+      const res = await fetch(`${baseUrl}${sep}action=getConfig&key=${encodeURIComponent(GRADING_CONFIG_KEY)}&_t=${Date.now()}`);
+      const data = await res.json().catch(() => null);
+      if (data && data.status === "ok" && data.value && typeof data.value === "object") {
+        gradingModesState = { ...data.value };
+        saveCachedGradingModes();
+        gradingListeners.forEach((cb) => {
+          try {
+            cb(gradingModesState);
+          } catch {
+            // Ignore listener errors
+          }
+        });
+      }
+    } catch {
+      // Offline -> keep cached grading modes
+    }
+  }
+
+  async function loadCloudAudioLinks() {
+    if (!isListeningApp()) return;
+    const baseUrl = getAppsScriptUrl();
+    if (!baseUrl) return;
+    lastAudioFetchAt = Date.now();
+    try {
+      const sep = baseUrl.includes("?") ? "&" : "?";
+      const res = await fetch(`${baseUrl}${sep}action=getConfig&key=${encodeURIComponent(AUDIO_CONFIG_KEY)}&_t=${Date.now()}`);
+      const data = await res.json().catch(() => null);
+      if (data && data.status === "ok") {
+        if (data.value && typeof data.value === "object") {
+          audioLinksState = { ...data.value };
+          saveCachedAudioLinks();
+        }
+        renderStudentAudioBanner();
+        if (activePasscode) renderAdminAudioCard();
+      }
+    } catch {
+      // Offline -> keep cached audio links
+    }
+  }
+
+  async function saveAudioLinksToCloud(labelDesc) {
+    saveCachedAudioLinks();
+    renderStudentAudioBanner();
+    const statusEl = document.getElementById("adminAudioStatusMsg");
+    const baseUrl = getAppsScriptUrl();
+    if (!baseUrl || !activePasscode) {
+      if (statusEl) {
+        statusEl.className = "admin-audio-status is-warn";
+        statusEl.textContent = "Đã lưu tạm cục bộ (chưa kết nối được Google Sheets).";
+      }
+      return;
+    }
+    if (statusEl) {
+      statusEl.className = "admin-audio-status";
+      statusEl.textContent = `Đang lưu ${labelDesc || "link file nghe"} lên Google Sheets...`;
+    }
+    try {
+      const res = await fetch(baseUrl, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({
+          action: "setConfig",
+          passcode: activePasscode,
+          key: AUDIO_CONFIG_KEY,
+          value: audioLinksState
+        })
+      });
+      const data = await res.json().catch(() => null);
+      if (data && data.status === "unauthorized") {
+        const lockBtn = document.getElementById("lockAdminBtn");
+        if (lockBtn) lockBtn.click();
+        return;
+      }
+      if (data && data.status === "ok") {
+        renderStudentAudioBanner();
+        if (statusEl) {
+          statusEl.className = "admin-audio-status is-ok";
+          statusEl.textContent = `✓ Đã lưu & đồng bộ ${labelDesc || "link file nghe"} lên Google Sheets!`;
+        }
+      } else if (statusEl) {
+        statusEl.className = "admin-audio-status is-warn";
+        statusEl.textContent = "Đã lưu cục bộ (máy chủ chưa hỗ trợ đồng bộ cấu hình).";
+      }
+    } catch {
+      if (statusEl) {
+        statusEl.className = "admin-audio-status is-err";
+        statusEl.textContent = "Lỗi kết nối Google Sheets khi lưu link file nghe.";
+      }
+    }
+  }
+
+  function renderAdminAudioCard() {
+    if (!isListeningApp() || !activePasscode) return;
+    const { audioWrap } = ensureSlotWrappers();
+    if (!audioWrap) return;
+
+    const entries = getAudioTestEntries();
+    const rowsHtml = entries
+      .map((ent) => {
+        const val = getAudioLinkForId(ent.id);
+        return `
+          <div class="admin-audio-row" data-audio-row="${escapeHtml(ent.id)}">
+            <span class="admin-audio-label">${escapeHtml(ent.label)}</span>
+            <input
+              type="url"
+              class="admin-audio-input"
+              data-audio-input="${escapeHtml(ent.id)}"
+              value="${escapeHtml(val)}"
+              placeholder="Dán link file nghe cho ${escapeHtml(ent.label)} (Google Drive / MP3 / ...)"
+            />
+            <div class="admin-audio-actions">
+              <button type="button" class="btn btn-secondary btn-sm admin-audio-save-btn" data-audio-id="${escapeHtml(ent.id)}">💾 Lưu</button>
+              <button type="button" class="btn btn-outline btn-sm admin-audio-copy-btn" data-audio-id="${escapeHtml(ent.id)}">📋 Copy link</button>
+              <button type="button" class="btn btn-outline btn-sm admin-audio-open-btn" data-audio-id="${escapeHtml(ent.id)}" title="Mở link nghe ở tab mới">↗ Mở</button>
+            </div>
+          </div>
+        `;
+      })
+      .join("");
+
+    audioWrap.innerHTML = `
+      <div id="adminAudioLinksCard" class="admin-audio-card">
+        <div class="admin-audio-header">
+          <div>
+            <h3>🎧 Link File Nghe (Listening Audio Links)</h3>
+            <p class="admin-email-desc">
+              Lưu trữ và sao chép nhanh đường dẫn file nghe cho từng bài thi Listening (đồng bộ qua Google Sheets và tự động hiển thị trên giao diện làm bài của học viên).
+            </p>
+          </div>
+          ${entries.length > 1 ? `<button id="adminAudioSaveAllBtn" type="button" class="btn btn-primary btn-sm">💾 Lưu tất cả link nghe</button>` : ""}
+        </div>
+        <div class="admin-audio-list">${rowsHtml}</div>
+        <p id="adminAudioStatusMsg" class="admin-audio-status"></p>
+      </div>
+    `;
+
+    const statusEl = document.getElementById("adminAudioStatusMsg");
+
+    audioWrap.querySelectorAll(".admin-audio-save-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const id = btn.dataset.audioId;
+        const inp = audioWrap.querySelector(`.admin-audio-input[data-audio-input="${id}"]`);
+        const ent = entries.find((e) => e.id === id);
+        audioLinksState[id] = inp ? inp.value.trim() : "";
+        if (id === "test1") delete audioLinksState.default;
+        saveAudioLinksToCloud(ent ? ent.label : id);
+      });
+    });
+
+    audioWrap.querySelectorAll(".admin-audio-copy-btn").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const id = btn.dataset.audioId;
+        const inp = audioWrap.querySelector(`.admin-audio-input[data-audio-input="${id}"]`);
+        const val = inp ? inp.value.trim() : "";
+        if (!val) {
+          if (statusEl) {
+            statusEl.className = "admin-audio-status is-warn";
+            statusEl.textContent = "Ô link file nghe đang trống. Hãy dán link trước khi copy.";
+          }
+          if (inp) inp.focus();
+          return;
+        }
+        try {
+          await navigator.clipboard.writeText(val);
+          const orig = btn.textContent;
+          btn.textContent = "✓ Đã copy!";
+          setTimeout(() => {
+            btn.textContent = orig;
+          }, 1600);
+          if (statusEl) {
+            statusEl.className = "admin-audio-status is-ok";
+            statusEl.textContent = `✓ Đã copy link file nghe: ${val}`;
+          }
+        } catch {
+          prompt("Sao chép link file nghe:", val);
+        }
+      });
+    });
+
+    audioWrap.querySelectorAll(".admin-audio-open-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const id = btn.dataset.audioId;
+        const inp = audioWrap.querySelector(`.admin-audio-input[data-audio-input="${id}"]`);
+        const val = normalizeAudioUrl(inp ? inp.value.trim() : "");
+        if (!val) {
+          if (statusEl) {
+            statusEl.className = "admin-audio-status is-warn";
+            statusEl.textContent = "Link file nghe chưa hợp lệ hoặc đang trống.";
+          }
+          return;
+        }
+        window.open(val, "_blank", "noopener,noreferrer");
+      });
+    });
+
+    const saveAllBtn = document.getElementById("adminAudioSaveAllBtn");
+    if (saveAllBtn) {
+      saveAllBtn.addEventListener("click", () => {
+        audioWrap.querySelectorAll(".admin-audio-input").forEach((inp) => {
+          const id = inp.dataset.audioInput;
+          if (id) {
+            audioLinksState[id] = inp.value.trim();
+            if (id === "test1") delete audioLinksState.default;
+          }
+        });
+        saveAudioLinksToCloud("toàn bộ link file nghe");
+      });
+    }
+  }
+
+  function renderAdminEmailCard() {
+    const { emailWrap } = ensureSlotWrappers();
+    if (!emailWrap) return;
 
     const isOn = Boolean(emailConfigState.enabled);
     const effective = emailConfigState.recipient || emailConfigState.ownerEmail;
@@ -486,7 +926,7 @@ function doPost(e) {
       ? `Mặc định: ${emailConfigState.ownerEmail}`
       : "Mặc định: Email chủ Google Sheet";
 
-    slot.innerHTML = `
+    emailWrap.innerHTML = `
       <div id="adminEmailNotifyCard" class="admin-email-card">
         <div class="admin-email-header">
           <div class="admin-email-title-wrap">
@@ -712,6 +1152,10 @@ function doPost(e) {
       applyCloudMetadata(cloudPayload);
     }
     renderAdminEmailCard();
+    if (isListeningApp()) {
+      renderAdminAudioCard();
+      loadCloudAudioLinks();
+    }
   }
 
   function applyCloudMetadata(cloudPayload) {
@@ -752,6 +1196,42 @@ function doPost(e) {
     obs.observe(adminDashboard, { attributes: true, attributeFilter: ["class"] });
   }
 
+  if (isListeningApp()) {
+    renderStudentAudioBanner();
+    loadCloudAudioLinks();
+
+    const selectorBar = document.getElementById("testSelectorBar");
+    if (selectorBar) {
+      const selObs = new MutationObserver(() => renderStudentAudioBanner());
+      selObs.observe(selectorBar, { childList: true, subtree: true, attributes: true, attributeFilter: ["class"] });
+    }
+
+    const activeBadgeEl = document.getElementById("activeTestBadge");
+    if (activeBadgeEl) {
+      const badgeObs = new MutationObserver(() => renderStudentAudioBanner());
+      badgeObs.observe(activeBadgeEl, { childList: true, characterData: true, subtree: true });
+    }
+
+    const refreshStudentBtn = document.getElementById("refreshUnlockStudentBtn");
+    if (refreshStudentBtn) {
+      refreshStudentBtn.addEventListener("click", () => loadCloudAudioLinks());
+    }
+
+    const tabTestBtn = document.getElementById("tabTestBtn");
+    if (tabTestBtn) {
+      tabTestBtn.addEventListener("click", () => {
+        renderStudentAudioBanner();
+        if (Date.now() - lastAudioFetchAt > 5000) {
+          loadCloudAudioLinks();
+        }
+      });
+    }
+  }
+
+  if (GRADING_CONFIG_KEY) {
+    loadCloudGradingModes();
+  }
+
   window.TOEIC_SHARED_GAS_CODE = SHARED_GAS_V42_CODE;
   window.ToeicExamFeatures = {
     formatDuration,
@@ -764,6 +1244,11 @@ function doPost(e) {
     clearAllTimers,
     syncStartGate,
     buildQuestionDetails,
+    renderStudentAudioBanner,
+    loadCloudAudioLinks,
+    getGradingMode,
+    loadCloudGradingModes,
+    onGradingModesUpdated,
     onAdminUnlocked,
     applyCloudMetadata,
     onAdminLocked

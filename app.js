@@ -326,6 +326,7 @@ function doPost(e) {
         }
         renderTestSelector();
         if (adminUnlocked) renderAdminUnlockManager();
+        if (EF && EF.loadCloudGradingModes) EF.loadCloudGradingModes();
         return true;
       } else {
         // Apps Script is still running v2 without configSupported
@@ -739,8 +740,9 @@ function doPost(e) {
     });
   }
 
-  // Highlights ONLY whether each question is Right or Wrong (NEVER reveals the correct answer option!)
+  // Applies grading UI according to cloud grading mode (show_answers | right_wrong_only | score_only)
   function applyRightWrongOnlyUI(test, chosenAnswers) {
+    const mode = EF && EF.getGradingMode ? EF.getGradingMode(test.id) : "right_wrong_only";
     test.questions.forEach((q) => {
       const chosen = chosenAnswers[q.id] || null;
       const isRight = Boolean(chosen && chosen === q.a);
@@ -752,39 +754,71 @@ function doPost(e) {
         const lbl = document.getElementById(`opt-${q.id}-${letter}`);
         if (lbl) {
           lbl.classList.add("locked");
-          lbl.classList.remove("chosen-correct", "chosen-wrong");
+          lbl.classList.remove("chosen-correct", "chosen-wrong", "correct-answer", "wrong-selected");
         }
       });
 
       const card = document.getElementById(`question-${q.id}`);
-      if (card) {
-        card.classList.remove("is-correct", "is-wrong");
-        card.classList.add(isRight ? "is-correct" : "is-wrong");
-      }
+      if (card) card.classList.remove("is-correct", "is-wrong");
 
       const pill = document.getElementById(`pill-${q.id}`);
-      if (pill) {
-        pill.classList.remove("answered", "correct", "wrong");
-        pill.classList.add(isRight ? "correct" : "wrong");
-      }
-
-      if (chosen) {
-        const chosenLbl = document.getElementById(`opt-${q.id}-${chosen}`);
-        if (chosenLbl) {
-          chosenLbl.classList.add(isRight ? "chosen-correct" : "chosen-wrong");
-        }
-      }
+      if (pill) pill.classList.remove("answered", "correct", "wrong");
 
       const fb = document.getElementById(`feedback-${q.id}`);
-      if (fb) {
-        fb.classList.remove("hidden");
-        fb.textContent = isRight
-          ? `✓ Đúng — Bạn chọn (${chosen})`
-          : chosen
-            ? `✗ Sai — Bạn chọn (${chosen})`
-            : "✗ Sai — Chưa chọn đáp án";
+      if (mode === "score_only") {
+        if (pill) pill.classList.toggle("answered", Boolean(chosen));
+        if (fb) {
+          fb.textContent = "";
+          fb.classList.add("hidden");
+        }
+        return;
+      }
+
+      if (card) card.classList.add(isRight ? "is-correct" : "is-wrong");
+      if (pill) pill.classList.add(isRight ? "correct" : "wrong");
+
+      if (mode === "show_answers") {
+        const correctLbl = document.getElementById(`opt-${q.id}-${q.a}`);
+        if (correctLbl) correctLbl.classList.add("correct-answer");
+        if (!isRight && chosen) {
+          const wrongLbl = document.getElementById(`opt-${q.id}-${chosen}`);
+          if (wrongLbl) wrongLbl.classList.add("wrong-selected");
+        }
+        if (fb) {
+          fb.classList.remove("hidden");
+          fb.textContent = isRight
+            ? `✓ Chính xác (${q.a})`
+            : chosen
+              ? `✗ Bạn chọn (${chosen}) — Đáp án đúng: (${q.a})`
+              : `✗ Chưa chọn — Đáp án đúng: (${q.a})`;
+        }
+      } else {
+        if (chosen) {
+          const chosenLbl = document.getElementById(`opt-${q.id}-${chosen}`);
+          if (chosenLbl) {
+            chosenLbl.classList.add(isRight ? "chosen-correct" : "chosen-wrong");
+          }
+        }
+        if (fb) {
+          fb.classList.remove("hidden");
+          fb.textContent = isRight
+            ? `✓ Đúng — Bạn chọn (${chosen})`
+            : chosen
+              ? `✗ Sai — Bạn chọn (${chosen})`
+              : "✗ Sai — Chưa chọn đáp án";
+        }
       }
     });
+
+    const noteEl = document.querySelector("#resultBanner .muted-note");
+    if (noteEl) {
+      noteEl.textContent =
+        mode === "score_only"
+          ? "Chế độ hiện tại chỉ hiển thị tổng điểm bài làm."
+          : mode === "show_answers"
+            ? "Kéo xuống để đối chiếu đáp án chi tiết: câu đúng tô xanh, câu sai tô đỏ kèm đáp án đúng."
+            : "Kéo xuống để xem câu Đúng/Sai (đáp án đúng được bảo mật không hiển thị).";
+    }
   }
 
   function updateProgress() {
@@ -1284,6 +1318,15 @@ function doPost(e) {
   }
 
   // Initialize
+  if (EF && EF.onGradingModesUpdated) {
+    EF.onGradingModesUpdated(() => {
+      const test = testsById[currentTestId];
+      const sub = submissionsByTest[currentTestId];
+      if (test && sub) {
+        applyRightWrongOnlyUI(test, sub.selectedAnswers || {});
+      }
+    });
+  }
   loadCachedUnlocked();
   loadStudentSession();
   renderTestSelector();
